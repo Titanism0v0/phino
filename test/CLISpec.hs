@@ -1841,6 +1841,18 @@ spec = do
           records <- readProtocol path
           lines records `shouldContain` ["  looped 𝜎3 ≔ 𝑛·2·7  # 𝔻(𝑛·0·7), repeats 𝑛·1·7"]
 
+      it "names a call on a copy without a fact by the call that made the copy, when arguments come out of order" $
+        withTempFile "protocolXXXXXX.txt" $ \(path, stream) -> do
+          hClose stream
+          withLambdasOf (T.pack "- λ: L_two\n  morph:\n    𝑛1: $.v\n    𝑛2: $.w\n  𝑛: ⟦ q ↦ 𝑛2 ⟧\n") $ \file ->
+            withStdin "⟦ f(a, b, c) ↦ ⟦ g ↦ ξ.a ⟧, two(v, w) ↦ ⟦ λ ⤍ L_two ⟧, door(wont) ↦ ⟦ go ↦ Φ.two( v ↦ Φ.f( a ↦ ξ.wont ), w ↦ Φ.f( c ↦ ⟦ Δ ⤍ 07- ⟧, a ↦ ⊥, b ↦ ⟦ Δ ⤍ 08- ⟧ ) ).q ⟧, app ↦ Φ.door.go ⟧" $
+              testCLISucceeded
+                ["morph", "--max-memory=2G", "--symbolic=" ++ file, "--locator=Q.app", "--minutes=" ++ path, "--sweet", "--hide-rho", "--quiet"]
+                []
+          records <- readProtocol path
+          lines records `shouldContain` ["      𝑛·1·9 ≔ 𝑛·1·7( b ↦ 08-:Δ )"]
+          lines records `shouldNotContain` ["      𝑛·1·9 ≔ 𝑛·1·2( c ↦ 07-:Δ, b ↦ 08-:Δ )"]
+
       it "names the object of a cut on a copy of an object with a void φ in the XML protocol" $
         withTempFile "protocolXXXXXX.xml" $ \(path, stream) -> do
           hClose stream

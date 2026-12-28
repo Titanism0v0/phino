@@ -4,13 +4,13 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, spelling, spelt, unprinted, vacated, voids) where
 
 import AST
 import Control.Monad (unless, when)
 import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modify', runState)
 import Data.Bifunctor (first, second)
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (find, nub)
 import qualified Data.Map.Strict as Map
@@ -29,6 +29,7 @@ data Store = Store
   , _prints :: !Table
   , _filed :: !Table
   , _settled :: !Table
+  , _calls :: !Table
   , _stale :: !Bool
   , _veiled :: !(Set.Set Expression)
   }
@@ -51,10 +52,25 @@ anonymous :: Expression
 anonymous = ExMeta "n·⊥"
 
 voids :: IO Voids
-voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
+voids = (`Voids` False) <$> newIORef (Store IntMap.empty 0 IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty IntMap.empty False Set.empty)
 
 silent :: Voids -> Voids
 silent (Voids store _) = Voids store True
+
+spelling :: Voids -> Expression -> Expression -> IO ()
+spelling (Voids store _) object call = modifyIORef' store $ \known ->
+  known{_calls = IntMap.alter (Just . keep . fromMaybe []) (hashExpression object) known._calls}
+  where
+    keep entries
+      | (object, call) `elem` entries = entries
+      | otherwise = (object, call) : entries
+
+spelt :: Voids -> Expression -> IO (Maybe Expression)
+spelt (Voids store _) form = unique . _calls <$> readIORef store
+  where
+    unique table = case [call | (object, call) <- IntMap.findWithDefault [] (hashExpression form) table, object == form] of
+      call : rest | all (== call) rest -> Just call
+      _ -> Nothing
 
 seek :: Expression -> Table -> Maybe Expression
 seek term = lookup term . IntMap.findWithDefault [] (hashExpression term)

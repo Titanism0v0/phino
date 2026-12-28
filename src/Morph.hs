@@ -52,7 +52,7 @@ import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
 import System.Timeout (timeout)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, spelling, spelt, unprinted, vacated, version, voids)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
 
@@ -1747,9 +1747,11 @@ normalized expr seq ctx@ReduceContext{..} = do
           tracking whole (\chains -> copying chains redex object)
           made' <- readIORef copies
           let named = nameIn whole._universe head'
-          target <- maybe named (\actual -> if permuted named actual then actual else named) <$> calling whole._universe whole._facts head'
+          remembered' <- maybe (pure Nothing) (\(Facts _ _ _ _ _ empties) -> spelt empties head') whole._facts
+          target <- maybe named (\actual -> if permuted named actual then actual else named) . (<|> remembered') <$> calling whole._universe whole._facts head'
           let call = ExApplication target arg
               naming term = if term == head' then target else nameIn whole._universe term
+          forM_ whole._facts $ \(Facts _ _ _ _ _ empties) -> spelling empties object call
           if lookup redex (Map.findWithDefault [] (hashExpression redex) made') == Just object
             then whole._saveEval (EvRecalled whole._nesting call object)
             else do
