@@ -823,7 +823,15 @@ the one way to drop records during a run, which hands it the store as `silent`.
 Once `kept` learned anything there, `_stale` tells the next `unprinted` that is
 not silent to forget `_filed`. A name first read in silence stays in `_veiled`,
 since the writers have no `emptied` for it and ignore any call holding it, and
-`_filed` is forgotten again once the run reads that void itself. Restoring
+`_filed` is forgotten again once the run reads that void itself. A term that got
+ready in silence, as where a `defer` line opened a postponed argument first,
+is never read again when the run opens its name aloud, so `forced` tells the
+`emptied` of every veiled void inside it there (`disclosed` of `Voids.hs`,
+#2729), and of every veiled void its source stands on, from `_sources`, which
+`originated` keeps beside the peeled read with the unpeeled origin `shadowed`
+worked out. Opening the name in silence tells nothing and leaves `_veiled` as
+it is, and telling forgets `_filed` as a loud read does, so the holders are
+handed to the writers again now that the name is defined. Restoring
 `_filed` after the silent work is not enough, since that work may also take a
 name away from a term told of before. The table `_settled` needs none of this,
 since what it keeps depends on the term alone.

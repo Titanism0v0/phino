@@ -48,7 +48,7 @@ import Rewriter (RewriteContext (RewriteContext), Rewritten, rewrite)
 import Rule (RuleContext (RuleContext), Step (..))
 import Sides (Sides, late, minted, named, opened, postponed, resolver, ripe, spelled, spelledBy, told)
 import Text.Printf (printf)
-import Voids (Voids, blamed, bottomed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
+import Voids (Voids, blamed, bottomed, disclosed, doubtful, dubbed, faceless, holders, imprinted, kept, novel, originated, overlaid, revealed, revived, seeded, silent, unprinted, vacated, version, voids)
 import Watch (Budget (..), Deadline (..), Gauge (..), Overrun (..), Watch, glanced, past, relieved, swollen, watched)
 import World (World, holds, spells, world)
 import Yaml (ExtraArgument (..))
@@ -1617,6 +1617,7 @@ normalized expr seq ctx@ReduceContext{..} = do
       (made', found) <- vacated empties redexes term
       forM_ found $ \(name, source) -> do
         origin <- (`unpeeled` source) <$> readIORef doors
+        originated empties name origin
         mapM_ (uncurry (holding ctx empties)) (holders origin)
         _saveEval (EvEmptied _nesting name (bottomed origin))
       cast shadow empties made'
@@ -1831,7 +1832,9 @@ postponing ctx whole = newIORef Map.empty >>= \walked -> go walked whole
 forced :: ReduceContext -> Expression -> IO Expression
 forced ctx name =
   late ctx._sides name >>= \case
-    Nothing -> opened ctx._sides name
+    Nothing -> do
+      side <- opened ctx._sides name
+      side <$ telling side
     Just term -> do
       (normal, _, _) <- normalized term ((term, Nothing) :| []) ctx{_locator = ExRoot, _saveStep = dontSaveStep}
       side <- if isMeta normal then forced ctx normal else pure normal
@@ -1843,6 +1846,14 @@ forced ctx name =
     isMeta :: Expression -> Bool
     isMeta (ExMeta _) = True
     isMeta _ = False
+    telling :: Expression -> IO ()
+    telling side
+      | bottomless side = pure ()
+      | otherwise = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+          found <- disclosed empties (nameIn ctx._universe) side
+          forM_ found $ \(void, source) -> do
+            mapM_ (uncurry (holding ctx empties)) (holders source)
+            ctx._saveEval (EvEmptied ctx._nesting void (bottomed source))
 
 ripened :: ReduceContext -> Expression -> IO Expression
 ripened ctx whole
