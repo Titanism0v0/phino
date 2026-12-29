@@ -4,7 +4,7 @@
 -- SPDX-FileCopyrightText: Copyright (c) 2025 Objectionary.com
 -- SPDX-License-Identifier: MIT
 
-module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, voids) where
+module Voids (Voids, version, holders, imprinted, kept, novel, overlaid, seeded, faceless, doubtful, dubbed, revealed, revived, blamed, bottomed, silent, unprinted, vacated, disclosed, originated, voids) where
 
 import AST
 import Control.Monad (unless, when)
@@ -12,9 +12,10 @@ import Control.Monad.Trans.State.Strict (State, evalState, execState, gets, modi
 import Data.Bifunctor (first, second)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.IntMap.Strict as IntMap
-import Data.List (find, nub)
+import Data.List (find, maximumBy, nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Ord (comparing)
 import qualified Data.Set as Set
 import qualified Data.Text as T
 import Deps (substituted)
@@ -215,6 +216,55 @@ lodged filed shadow = second (concat . IntMap.elems) (execState (go shadow) (fil
       | otherwise = body
     holding :: Expression -> Expression -> State (Table, Table) ()
     holding holder shape = modify' (second (\table -> put holder (maybe shape (\found -> meet holder found shape) (seek holder table)) table))
+
+disclosed :: Voids -> (Expression -> Expression) -> Expression -> IO [(Expression, Expression)]
+disclosed (Voids _ True) _ _ = pure []
+disclosed store@(Voids ref False) naming side = do
+  known <- readIORef ref
+  if Set.null known._veiled
+    then pure []
+    else do
+      shadow <- revealed store naming side
+      atomicModifyIORef' ref $ \known' ->
+        let sources = [(name, source) | (source, name) <- concat (IntMap.elems known'._sources)]
+            wanted = closure sources known'._veiled [] (named shadow)
+            found = sortOn numbered [(name, source) | name <- wanted, Just source <- [fullest name sources]]
+         in (known'{_veiled = foldr Set.delete known'._veiled (map fst found), _stale = known'._stale || not (null found)}, found)
+  where
+    closure :: [(Expression, Expression)] -> Set.Set Expression -> [Expression] -> [Expression] -> [Expression]
+    closure _ _ seen [] = seen
+    closure sources veiled seen (name : rest)
+      | name `elem` seen || name `Set.notMember` veiled = closure sources veiled seen rest
+      | otherwise = closure sources veiled (name : seen) (maybe [] named (fullest name sources) ++ rest)
+    fullest :: Expression -> [(Expression, Expression)] -> Maybe Expression
+    fullest name sources = case [source | (name', source) <- sources, name' == name] of
+      [] -> Nothing
+      known -> Just (maximumBy (comparing countNodes) known)
+    numbered :: (Expression, Expression) -> Int
+    numbered (ExMeta name, _) = read (T.unpack (T.drop (T.length "n·⊥") name))
+    numbered _ = 0
+    named :: Expression -> [Expression]
+    named whole = snd (execState (go whole) (IntMap.empty, []))
+      where
+        go :: Expression -> State (Table, [Expression]) ()
+        go term
+          | mute term = pure ()
+          | otherwise = do
+              seen <- gets (isJust . seek term . fst)
+              unless seen (modify' (first (put term term)) >> inside term)
+        inside :: Expression -> State (Table, [Expression]) ()
+        inside term@(ExMeta _)
+          | unfilled term && term /= anonymous = modify' (second (term :))
+        inside (ExFormation bds) = mapM_ go [body | BiTau _ body <- bds]
+        inside (ExApplication inner (ArTau _ body)) = go inner >> go body
+        inside (ExDispatch inner _) = go inner
+        inside (ExPhiMeet _ _ inner) = go inner
+        inside (ExPhiAgain _ _ inner) = go inner
+        inside _ = pure ()
+
+originated :: Voids -> Expression -> Expression -> IO ()
+originated (Voids store _) name origin = atomicModifyIORef' store $ \known ->
+  (known{_sources = put origin name known._sources}, ())
 
 revealed :: Voids -> (Expression -> Expression) -> Expression -> IO Expression
 revealed store naming term

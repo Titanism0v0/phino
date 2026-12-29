@@ -10,7 +10,7 @@ import Control.Exception (evaluate)
 import Data.Maybe (isJust, listToMaybe)
 import System.Timeout (timeout)
 import Test.Hspec (Spec, describe, it, shouldBe)
-import Voids (Voids, bottomed, dubbed, holders, imprinted, kept, novel, overlaid, revealed, revived, unprinted, vacated, voids)
+import Voids (Voids, bottomed, disclosed, dubbed, holders, imprinted, kept, novel, originated, overlaid, revealed, revived, silent, unprinted, vacated, voids)
 
 spec :: Spec
 spec = do
@@ -66,6 +66,31 @@ spec = do
       _ <- unprinted store (taken (ExMeta "n·⊥7"))
       unprinted store (ExApplication (taken (ExMeta "n·⊥7")) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))
         >>= (`shouldBe` [(ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") ExTermination), ExApplication (taken ExTermination) (ArTau (AtLabel "ъ") (ExMeta "n·⊥3")))])
+  describe "disclosed" $ do
+    it "tells a void read in silence once, at the first loud use" $ do
+      store <- voids
+      (made, found) <- vacated (silent store) [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      disclosed (silent store) id made >>= (`shouldBe` [])
+      disclosed store id made >>= (`shouldBe` [(maybe ExTermination fst (listToMaybe found), ExDispatch hollow (AtLabel "ёж"))])
+      disclosed store id made >>= (`shouldBe` [])
+    it "tells the fuller origin of a void read through a peeled formation" $ do
+      store <- voids
+      (made, found) <- vacated (silent store) [ExDispatch hollow (AtLabel "ёж")] (taken (ExDispatch hollow (AtLabel "ёж")))
+      let fuller :: Expression
+          fuller = ExDispatch (ExFormation [BiVoid (AtLabel "ёж"), BiVoid (AtLabel "уж"), BiTau (AtLabel "ï") ExRoot]) (AtLabel "ёж")
+      originated store (maybe ExTermination fst (listToMaybe found)) fuller
+      disclosed store id made >>= (`shouldBe` [(maybe ExTermination fst (listToMaybe found), fuller)])
+    it "tells no terminator with no name" $ do
+      store <- voids
+      disclosed store id (taken (ExMeta "n·⊥")) >>= (`shouldBe` [])
+    it "tells the void behind a named terminator applied in silence first" $ do
+      store <- voids
+      (made, found) <- vacated (silent store) [ExDispatch hollow (AtLabel "уж")] (taken (ExDispatch hollow (AtLabel "уж")))
+      let applied :: Expression
+          applied = ExApplication (maybe ExTermination fst (listToMaybe found)) (ArTau (AtLabel "x") ExRoot)
+      (again, found') <- vacated (silent store) [] (taken applied)
+      disclosed store id again >>= (`shouldBe` [(maybe ExTermination fst (listToMaybe found), ExDispatch hollow (AtLabel "уж")), (maybe ExTermination fst (listToMaybe found'), applied)])
+      made `shouldBe` taken (maybe ExTermination fst (listToMaybe found))
   describe "bottomed" $
     it "puts the terminator back where a name stands" $ do
       store <- voids
