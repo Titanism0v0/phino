@@ -1566,8 +1566,34 @@ effacing :: ReduceContext -> [Expression] -> Expression -> IO ()
 effacing ctx sources made = forM_ ctx._facts (\(Facts _ _ _ _ _ empties) -> mapM_ (uncurry (holding ctx empties)) (faceless sources made))
 
 doubting :: ReduceContext -> [Expression] -> Expression -> IO ()
-doubting ctx forms answer = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->
-  unless (bottomless answer) (doubtful empties forms >>= (`when` mapM_ (uncurry (holding ctx empties)) (faceless forms answer)))
+doubting ctx forms answer = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) -> do
+  doubt <- doubtful empties forms
+  when doubt $ do
+    unless (bottomless answer) (mapM_ (uncurry (holding ctx empties)) (faceless forms answer))
+    seen <- newIORef Set.empty
+    walked <- newIORef Map.empty
+    let behind :: Expression -> IO ()
+        behind term
+          | mute term = pure ()
+          | otherwise = once walked nested term
+        nested :: Expression -> IO ()
+        nested (ExMeta name)
+          | isName name && not (unfilled (ExMeta name)) = do
+              known <- readIORef seen
+              unless (Set.member name known) $ do
+                modifyIORef' seen (Set.insert name)
+                side <- opened ctx._sides (ExMeta name)
+                when (side /= ExMeta name) $ do
+                  behind side
+                  mapM_ (uncurry (holding ctx empties)) (faceless forms side)
+                  announced ctx (ExMeta name) side
+        nested (ExFormation bds) = mapM_ behind [body | BiTau _ body <- bds]
+        nested (ExApplication inner (ArTau _ body)) = behind inner >> behind body
+        nested (ExDispatch inner _) = behind inner
+        nested (ExPhiMeet _ _ inner) = behind inner
+        nested (ExPhiAgain _ _ inner) = behind inner
+        nested _ = pure ()
+    behind answer
 
 answering :: ReduceContext -> [Expression] -> Expression -> IO ()
 answering ctx sources made = forM_ ctx._facts $ \(Facts _ _ _ _ _ empties) ->

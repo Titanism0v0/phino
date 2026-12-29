@@ -1499,8 +1499,13 @@ it, where a ⊥ of a void read in silence alone is bare (`legible` of `Voids.hs`
 Once an equal term gets the name while a void the line names has faded
 (`faded`), the run writes the `shared` line again with that ⊥ bare (#2756).
 A name is thus read by its latest line above, even inside the term of another
-name, whose own line isn't written again. A name in an answer the memo recalls
-may still lead to the void of the first call (#2761).
+name, whose own line isn't written again. Where an answer the memo recalls
+holds a name and nothing is named again, `doubting` of `Morph.hs` looks
+behind every name the answer holds, one name through another, each distinct
+name and term once, and asks `announced` for it once the store has taken the
+names of its term as a term made with no shadow does, so the `shared` line
+is written again where its void has faded and stands where the second call
+read the same void (#2761).
 Unlike the name of a side, the name of an argument is spelled back
 in what `morph` and `dataize` print, the result and the residue of `--partial`
 alike (`spelled` of `Sides.hs`), so the output parses again. The firings stay as
