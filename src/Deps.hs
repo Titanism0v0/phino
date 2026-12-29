@@ -1111,7 +1111,7 @@ draftEvalXml handle cursor printed report = do
       placed at nesting $ do
         one <- spoken depth nesting source
         two <- spoken depth nesting model
-        printf "<cast meta=\"%s\" of=\"%s\" up-to=\"%s\">%s</cast>" (escapeXML (labelled nesting spelling)) (escapeXML one) (escapeXML two) . escapeXMLText <$> namedLeaf depth term
+        printf "<cast meta=\"%s\" of=\"%s\" up-to=\"%s\">%s</cast>" (escapeXML (labelled nesting spelling)) (escapeXML one) (escapeXML two) . escapeXMLText <$> namedLeaf depth spelling term
     elements at (EvMinted _ symbol operands) nesting = do
       spelledOperands <- mapM spelled' operands
       placed at nesting (pure (minted spelledOperands))
@@ -1338,12 +1338,18 @@ draftEvalXml handle cursor printed report = do
     symbolicLeaf depth term = do
       when (isJust (denoted term)) (modify (first (\nesting -> nesting{_seen = namedInsert term () nesting._seen})))
       leaf depth term
-    namedLeaf :: Int -> Expression -> Naming String
-    namedLeaf depth term = do
-      modify (first (\nesting -> nesting{_seen = namedFormation term () nesting._seen}))
-      symbolicLeaf depth term
+    namedLeaf :: Int -> T.Text -> Expression -> Naming String
+    namedLeaf depth spelling term = do
+      body <- symbolicLeaf depth term
+      (current, _) <- get
+      case namedLookup term current._objects of
+        Just ExDispatch{} -> do
+          let name = ExMeta (T.pack ('n' : drop 1 (labelled current spelling)))
+          modify (first (\next -> next{_objects = namedFormation term name next._objects}))
+        _ -> modify (first (\next -> next{_seen = namedFormation term () next._seen}))
+      pure body
     bind :: Int -> Nesting -> T.Text -> Expression -> Naming String
-    bind depth nesting spelling term = printf "<bound meta=\"%s\">%s</bound>" (escapeXML (labelled nesting spelling)) . escapeXMLText <$> namedLeaf depth term
+    bind depth nesting spelling term = printf "<bound meta=\"%s\">%s</bound>" (escapeXML (labelled nesting spelling)) . escapeXMLText <$> namedLeaf depth spelling term
     leaf :: Int -> Expression -> Naming String
     leaf depth term = titled depth term >>= lift . spelled
     titled :: Int -> Expression -> Naming Expression

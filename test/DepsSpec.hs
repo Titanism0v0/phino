@@ -702,6 +702,17 @@ spec = do
       lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
       filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+    it "keeps the first binding of a plain world formation and leaves numbered ones alone" $ do
+      let cup = ExFormation [BiTau (AtLabel "c") (ExFormation [])]
+          path = ExDispatch ExRoot (AtLabel "cup")
+          world = ExFormation [BiTau (AtLabel "cup") cup]
+          tell = EvRemembered 1 cup path
+          bind name = EvReshaped 1 name "rewrite" ExXi cup
+      (_, first) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, bind "𝑛1", bind "𝑛2", tell, EvRecalled 1 cup path])
+      filter (isInfixOf "<remembered ") (lines first) `shouldBe` ["  <remembered of=\"𝑛1·0\" as=\"Φ.cup\"/>"]
+      lines first `shouldContain` ["  <recalled of=\"𝑛1·0\" as=\"Φ.cup\"/>"]
+      (_, second) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvWorld world, EvMorphed 1 cup, bind "𝑛1", tell])
+      filter (isInfixOf "<remembered ") (lines second) `shouldBe` ["  <remembered of=\"𝑛·0·1\" as=\"Φ.cup\"/>"]
     it "skips only the same call ending in a symbol and keeps other calls and the bare symbol distinct" $ do
       let one = ExFormation [BiLambda (FnSymbol 1)]
           two = ExFormation [BiLambda (FnSymbol 2)]

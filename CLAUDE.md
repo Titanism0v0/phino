@@ -704,8 +704,10 @@ with the meta of the answer rather than the whole answer again (#2151, #2158).
 The markup skips a repeated normalization when the text already named
 the term. It remembers the whole expression ending in a symbol, since
 two different calls can end in the same symbol. It also remembers plain
-formations bound by an entry. These checks in `echoed` leave the names
-used for facts and joins alone (#2748).
+formations bound by an entry. When such a formation is equal to one of
+the world, the binding spells out the path and later records use the
+first binding. A path on its own gives no step number, and a binding
+keeps a step number the formation already has (#2748).
 The markup writes the head in `of` and the argument by name in an element named
 after the kind of its value, `<symbol>`, `<datum>`, `<meta>`, `<ref>` for a
 path or an empty `<bottom>` for ⊥ (`attributed` of `draftEvalXml`), and so does
