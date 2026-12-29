@@ -701,6 +701,11 @@ it made (#1756). Both writers name the formation an answer binds
 the same way (`namedFormation`), even when a line named it before, unless it
 holds λ or Δ, so the box step after a firing writes `boxed 𝑛·0·2 ≔ 𝑛·1·2.φ`
 with the meta of the answer rather than the whole answer again (#2151, #2158).
+The markup skips a repeated normalization when the text already named
+the term. It remembers the whole expression ending in a symbol, since
+two different calls can end in the same symbol. It also remembers plain
+formations bound by an entry. These checks in `echoed` leave the names
+used for facts and joins alone (#2748).
 The markup writes the head in `of` and the argument by name in an element named
 after the kind of its value, `<symbol>`, `<datum>`, `<meta>`, `<ref>` for a
 path or an empty `<bottom>` for ⊥ (`attributed` of `draftEvalXml`), and so does

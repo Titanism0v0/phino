@@ -702,6 +702,24 @@ spec = do
       lines written `shouldContain` ["  <remembered meta=\"𝑛·0·2\" as=\"Φ.one\"/>"]
       filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·3\" of=\"Φ\">Φ.two</normalized>"]
       lines written `shouldContain` ["  <recalled of=\"𝑛·0·2\" as=\"Φ.one\"/>"]
+    it "skips only the same call ending in a symbol and keeps other calls and the bare symbol distinct" $ do
+      let one = ExFormation [BiLambda (FnSymbol 1)]
+          two = ExFormation [BiLambda (FnSymbol 2)]
+          call label symbol = ExApplication (ExDispatch ExRoot (AtLabel label)) (ArTau AtPhi symbol)
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvTerm 1 "𝑛1" Morphing ExXi (call "a" one), EvNormalized 1 ExRoot (call "a" one), EvNormalized 1 ExRoot (call "b" one), EvNormalized 1 ExRoot (call "a" two), EvNormalized 1 ExRoot one, EvNormalized 1 ExRoot (call "b" one)])
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝑒·0·2</normalized>", "  <normalized meta=\"𝑛·0·2\" of=\"Φ\">𝑒·0·3</normalized>", "  <normalized meta=\"𝑛·0·3\" of=\"Φ\">𝜎1</normalized>"]
+    it "skips a bound plain formation but keeps the first normalization of an atom" $ do
+      let plain = ExFormation [BiTau (AtLabel "x") ExRoot]
+          atom = ExFormation [BiLambda (Function "L_f")]
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvReshaped 1 "𝑛1" "rewrite" ExXi plain, EvNormalized 1 ExRoot plain, EvTerm 1 "𝑛2" Morphing ExXi atom, EvNormalized 1 ExRoot atom])
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝑒·0·2</normalized>"]
+    it "normalizes a call ending in a symbol again when its held version changes" $ do
+      let base = ExApplication ExRoot (ArTau AtPhi (ExFormation [BiLambda (FnSymbol 1)]))
+          call value = ExApplication base (ArTau (AtLabel "x") value)
+          name = ExMeta "n·⊥1"
+          step = EvNormalized 1 ExRoot (call ExTermination)
+      (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", step, step, EvEmptied 1 name (ExDispatch ExRoot (AtLabel "x")), EvHeld (call ExTermination) (call name), step])
+      filter (isInfixOf "<normalized ") (lines written) `shouldBe` ["  <normalized meta=\"𝑛·0·1\" of=\"Φ\">𝑒·0·1</normalized>", "  <normalized meta=\"𝑛·0·3\" of=\"Φ\">𝑒·0·2</normalized>"]
     it "writes a morphing that came to a termination as an element holding it" $ do
       (_, written) <- recordedXml (\record -> mapM_ record [EvRun Morphing "Φ", EvMorphed 1 ExTermination])
       lines written `shouldContain` ["  <morphed meta=\"𝑛·0·1\">⊥</morphed>"]
