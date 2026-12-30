@@ -10,6 +10,7 @@
 module RewriterSpec where
 
 import AST (Argument (ArTau), Attribute (AtLabel, AtRho), Binding (BiMeta, BiTau, BiVoid), Expression (ExApplication, ExDispatch, ExFormation, ExRoot, ExTermination, ExXi), attributeFromBinding)
+import Builder (BuildException (CouldNotBuildExpression))
 import Control.Exception (IOException, SomeException, throw)
 import Control.Monad (forM_, unless)
 import Data.Aeson
@@ -150,14 +151,59 @@ spec = do
         `shouldThrow` (\exc -> "--max-cycles=1" `isInfixOf` show (exc :: SomeException))
 
   describe "a rule that raises while applicable is probed at the boundary" $ do
-    let steps = [Step "boom" (\_ _ -> throw (userError "boom"))]
-        context depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every steps) MtDisabled Nothing dontSaveStep dontSaveMade
+    let context steps depthSensitive = RewriteContext ExRoot 5 0 depthSensitive Nothing (building linked) (_normal linked) (every steps) MtDisabled Nothing dontSaveStep dontSaveMade
+        boom = Step "boom" (\_ _ -> throw (userError "boom"))
+        broken = Step "broken" (\_ _ -> throw (CouldNotBuildExpression ExXi "broken"))
+        miss calls = Step "miss" (\_ _ -> modifyIORef' calls (+ 1) >> pure Nothing)
+        hit calls = Step "hit" (\_ _ -> modifyIORef' calls (+ 1) >> pure (Just (ExRoot, [])))
     it "treats the raise as not applicable without --depth-sensitive" $ do
-      (_, exceeded) <- rewrite ExXi steps (context False)
+      (_, exceeded) <- rewrite ExXi [boom] (context [boom] False)
       exceeded `shouldBe` False
     it "propagates the raise with --depth-sensitive" $
-      rewrite ExXi steps (context True)
+      rewrite ExXi [boom] (context [boom] True)
         `shouldThrow` (\exc -> "boom" `isInfixOf` show (exc :: IOException))
+    it "probes the remaining rules once after an IOException" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [boom, miss calls]
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
+      exceeded `shouldBe` False
+      readIORef calls `shouldReturn` 1
+    it "probes the remaining rules once after a BuildException" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [broken, miss calls]
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
+      exceeded `shouldBe` False
+      readIORef calls `shouldReturn` 1
+    it "probes the remaining rules once after a chain of raises" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = replicate 10 boom ++ [miss calls]
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
+      exceeded `shouldBe` False
+      readIORef calls `shouldReturn` 1
+    it "still finds a later rule that applies after a raise" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [boom, broken, miss calls, hit calls]
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
+      exceeded `shouldBe` True
+      readIORef calls `shouldReturn` 2
+    it "propagates an IOException at once with --depth-sensitive, without probing the rest" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [boom, miss calls]
+      rewrite ExXi steps (context steps True)
+        `shouldThrow` (\exc -> "boom" `isInfixOf` show (exc :: IOException))
+      readIORef calls `shouldReturn` 0
+    it "propagates a BuildException at once with --depth-sensitive, without probing the rest" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [broken, miss calls]
+      rewrite ExXi steps (context steps True)
+        `shouldThrow` (\exc -> "broken" `isInfixOf` show (exc :: BuildException))
+      readIORef calls `shouldReturn` 0
+    it "probes each remaining rule once when nothing raises" $ do
+      calls <- newIORef (0 :: Int)
+      let steps = [miss calls, miss calls]
+      (_, exceeded) <- rewrite ExXi steps (context steps False)
+      exceeded `shouldBe` False
+      readIORef calls `shouldReturn` 2
 
   describe "--must once --max-cycles stops the run" $
     forM_
